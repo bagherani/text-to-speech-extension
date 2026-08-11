@@ -1,0 +1,10 @@
+node_modules
+dist
+.wxt
+.env
+.env*.local
+!.env.example
+.history/
+.next
+out
+tts-test-output.*

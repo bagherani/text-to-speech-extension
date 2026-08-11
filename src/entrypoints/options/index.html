@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="manifest.open_in_tab" content="true" />
+    <title>Local Text to Speech Settings</title>
+  </head>
+  <body>
+    <main class="page-shell">
+      <header class="page-header">
+        <div class="brand-mark" aria-hidden="true">▶</div>
+        <div>
+          <p class="eyebrow">Local Text to Speech</p>
+          <h1>Make every page sound right</h1>
+          <p class="intro">
+            Choose how your narrator sounds. Changes apply the next time you
+            start reading.
+          </p>
+        </div>
+      </header>
+
+      <form id="settings-form">
+        <section class="settings-card" aria-labelledby="api-heading">
+          <div class="section-copy">
+            <span class="section-number" aria-hidden="true">01</span>
+            <div>
+              <h2 id="api-heading">API connection</h2>
+              <p>
+                Credentials are stored only in this Chrome profile and are
+                never embedded in the extension bundle.
+              </p>
+            </div>
+          </div>
+          <label class="field-label" for="api-key">API key</label>
+          <input
+            id="api-key"
+            name="api-key"
+            type="password"
+            autocomplete="off"
+            spellcheck="false"
+            required
+          />
+          <label class="field-label field-label--spaced" for="base-url">
+            API base URL
+          </label>
+          <input
+            id="base-url"
+            name="base-url"
+            type="url"
+            inputmode="url"
+            spellcheck="false"
+            required
+          />
+          <label class="field-label field-label--spaced" for="model">
+            Speech model
+          </label>
+          <input
+            id="model"
+            name="model"
+            type="text"
+            autocomplete="off"
+            spellcheck="false"
+            required
+          />
+          <p class="field-hint">
+            Only HTTPS API endpoints are accepted. The API key is kept in
+            extension-local storage and is not synced.
+          </p>
+        </section>
+
+        <section class="settings-card" aria-labelledby="narrator-heading">
+          <div class="section-copy">
+            <span class="section-number" aria-hidden="true">02</span>
+            <div>
+              <h2 id="narrator-heading">Narrator</h2>
+              <p>Select the voice used to read text aloud.</p>
+            </div>
+          </div>
+          <label class="field-label" for="voice">Voice</label>
+          <div class="select-wrap">
+            <select id="voice" name="voice"></select>
+          </div>
+          <p class="field-hint">
+            Marin and Cedar are recommended by OpenAI for the best quality.
+          </p>
+        </section>
+
+        <section class="settings-card" aria-labelledby="speed-heading">
+          <div class="section-copy">
+            <span class="section-number" aria-hidden="true">03</span>
+            <div>
+              <h2 id="speed-heading">Reading speed</h2>
+              <p>Adjust the pace without changing the selected narrator.</p>
+            </div>
+          </div>
+          <div class="speed-row">
+            <label class="field-label" for="speed">Speed</label>
+            <output id="speed-value" for="speed">1.00×</output>
+          </div>
+          <input
+            id="speed"
+            name="speed"
+            type="range"
+            min="0.25"
+            max="4"
+            step="0.05"
+            value="1"
+          />
+          <div class="range-labels" aria-hidden="true">
+            <span>0.25×</span>
+            <span>1×</span>
+            <span>4×</span>
+          </div>
+          <button class="text-button" id="reset-speed" type="button">
+            Reset to normal speed
+          </button>
+        </section>
+
+        <section class="settings-card" aria-labelledby="style-heading">
+          <div class="section-copy">
+            <span class="section-number" aria-hidden="true">04</span>
+            <div>
+              <h2 id="style-heading">Speaking style</h2>
+              <p>Guide the model with natural-language directions.</p>
+            </div>
+          </div>
+          <label class="field-label" for="instructions">Instructions</label>
+          <textarea
+            id="instructions"
+            name="instructions"
+            rows="5"
+            maxlength="1000"
+            placeholder="For example: Speak warmly, with a gentle Dutch accent and expressive intonation."
+          ></textarea>
+          <p class="field-hint">
+            You can describe tone, accent, emotion, intonation, pacing, or
+            whispering. Leave this blank for no extra direction.
+          </p>
+        </section>
+
+        <footer class="form-footer">
+          <p id="save-status" role="status" aria-live="polite"></p>
+          <button class="save-button" type="submit">Save settings</button>
+        </footer>
+      </form>
+    </main>
+
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
