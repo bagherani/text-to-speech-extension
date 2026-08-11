@@ -21,15 +21,17 @@ speech. Generated MP3 files are cached locally by the extension.
 Rebuild and reload the extension after changing source files. For development
 with automatic rebuilds, run `npm run dev`.
 
-## Speech settings
+## Configure the extension
 
-Click the extension icon in the Chrome toolbar to open its settings page. You
-can choose from the supported narrators, set a reading speed from 0.25× to 4×,
-and give the model natural-language speaking instructions for tone, accent,
-emotion, intonation, or whispering.
+Before using text to speech, click the extension icon in the Chrome toolbar and
+set:
 
-Settings are synced through Chrome and apply when the next reading starts.
-Generated audio is cached separately for each combination of settings.
+- your OpenAI or OpenAI-compatible API key;
+- the HTTPS API base URL and speech model;
+- the narrator, reading speed, and optional speaking instructions.
+
+Speech preferences are synced through Chrome and apply when the next reading
+starts. Generated audio is cached separately for each combination of settings.
 
 The API key is stored in Chrome's extension-local storage, restricted to
 trusted extension pages, and is not synced or embedded in build output. Like
