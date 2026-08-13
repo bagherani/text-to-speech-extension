@@ -5,7 +5,7 @@ import {
 } from "../messages";
 
 const READABLE_SELECTOR = "p, h1, h2, h3, h4, h5, h6";
-const BUTTON_SIZE = 32;
+const BUTTON_SIZE = 22;
 const VIEWPORT_GAP = 6;
 
 interface SpeechControl {
@@ -389,10 +389,11 @@ function createStyles(): HTMLStyleElement {
       color: #ffffff;
       cursor: pointer;
       display: flex;
-      font: 700 13px/1 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font: 700 11px/1 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       height: ${BUTTON_SIZE}px;
       justify-content: center;
       margin: 0;
+      opacity: 0.45;
       padding: 0 0 1px;
       position: fixed;
       transition: background 120ms ease, opacity 120ms ease, transform 120ms ease;
@@ -406,6 +407,7 @@ function createStyles(): HTMLStyleElement {
 
     .tts-button:hover {
       background: #2563eb;
+      opacity: 1;
       transform: scale(1.08);
     }
 
