@@ -15,6 +15,7 @@ const form = getElement<HTMLFormElement>("settings-form");
 const apiKeyInput = getElement<HTMLInputElement>("api-key");
 const baseUrlInput = getElement<HTMLInputElement>("base-url");
 const modelInput = getElement<HTMLInputElement>("model");
+const textModelInput = getElement<HTMLInputElement>("text-model");
 const voiceSelect = getElement<HTMLSelectElement>("voice");
 const speedInput = getElement<HTMLInputElement>("speed");
 const speedValue = getElement<HTMLOutputElement>("speed-value");
@@ -53,6 +54,7 @@ form.addEventListener("submit", async (event) => {
         apiKey: apiKeyInput.value,
         baseURL: baseUrlInput.value,
         model: modelInput.value,
+        textModel: textModelInput.value,
       }),
       saveTtsSettings({
         voice: voiceSelect.value as TtsVoice,
@@ -84,6 +86,7 @@ async function initialize(): Promise<void> {
     apiKeyInput.value = apiSettings.apiKey;
     baseUrlInput.value = apiSettings.baseURL;
     modelInput.value = apiSettings.model;
+    textModelInput.value = apiSettings.textModel;
     voiceSelect.value = ttsSettings.voice;
     speedInput.value = String(ttsSettings.speed);
     instructionsInput.value = ttsSettings.instructions;

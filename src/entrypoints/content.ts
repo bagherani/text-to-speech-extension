@@ -8,12 +8,33 @@ const READABLE_SELECTOR = "p, h1, h2, h3, h4, h5, h6";
 const BUTTON_SIZE = 22;
 const VIEWPORT_GAP = 6;
 
+type TextAction = "rewrite" | "translate";
+type PopupState =
+  | { status: "loading"; action: TextAction }
+  | { status: "result"; action: TextAction; text: string }
+  | { status: "error"; action: TextAction; error: string };
+
 interface SpeechControl {
   button: HTMLButtonElement;
-  kind: "block" | "selection";
+  kind: "block" | "selection" | "result";
   text: string;
   requestId?: string;
   state: PlaybackState;
+}
+
+interface SelectionToolbar {
+  element: HTMLDivElement;
+  grammarButton: HTMLButtonElement;
+  dutchButton: HTMLButtonElement;
+}
+
+interface ResultPopup {
+  element: HTMLDivElement;
+  title: HTMLHeadingElement;
+  body: HTMLDivElement;
+  copyButton: HTMLButtonElement;
+  copyStatus: HTMLSpanElement;
+  closeButton: HTMLButtonElement;
 }
 
 export default defineContentScript({
@@ -27,14 +48,26 @@ export default defineContentScript({
 
     const blockControl = createControl("block");
     const selectionControl = createControl("selection");
-    shadow.append(blockControl.button, selectionControl.button);
+    const resultSpeechControl = createControl("result");
+    const selectionToolbar = createSelectionToolbar();
+    const resultPopup = createResultPopup();
+    shadow.append(
+      blockControl.button,
+      selectionToolbar.element,
+      resultPopup.element,
+    );
     document.documentElement.append(host);
 
     let hoveredElement: HTMLElement | undefined;
     let selectionRange: Range | undefined;
+    let resultAnchorRect: DOMRect | undefined;
     let activeControl: SpeechControl | undefined;
+    let latestTextRequestId: string | undefined;
+    let currentResultText: string | undefined;
+    let selectionStartedInExtension = false;
     let errorTimer: number | undefined;
     let blockHideTimer: number | undefined;
+    let copyResetTimer: number | undefined;
 
     blockControl.button.addEventListener("pointerenter", () => {
       window.clearTimeout(blockHideTimer);
@@ -95,6 +128,13 @@ export default defineContentScript({
       }, 300);
     }
 
+    document.addEventListener(
+      "pointerdown",
+      (event) => {
+        selectionStartedInExtension = event.composedPath().includes(host);
+      },
+      true,
+    );
     document.addEventListener("selectionchange", () => {
       window.requestAnimationFrame(updateSelectionControl);
     });
@@ -104,6 +144,17 @@ export default defineContentScript({
     document.addEventListener("keyup", () => {
       window.requestAnimationFrame(updateSelectionControl);
     });
+    document.addEventListener(
+      "keydown",
+      (event) => {
+        if (event.key === "Escape" && !resultPopup.element.hidden) {
+          event.preventDefault();
+          event.stopPropagation();
+          closeResultPopup();
+        }
+      },
+      true,
+    );
 
     window.addEventListener(
       "scroll",
@@ -113,6 +164,7 @@ export default defineContentScript({
         }
         if (selectionRange) {
           positionSelectionControl();
+          positionResultPopup();
         }
       },
       true,
@@ -120,6 +172,7 @@ export default defineContentScript({
     window.addEventListener("resize", () => {
       positionBlockControl();
       positionSelectionControl();
+      positionResultPopup();
     });
 
     chrome.runtime.onMessage.addListener(
@@ -161,20 +214,239 @@ export default defineContentScript({
       return control;
     }
 
+    function createSelectionToolbar(): SelectionToolbar {
+      const element = document.createElement("div");
+      element.className = "selection-toolbar";
+      element.hidden = true;
+      element.setAttribute("role", "toolbar");
+      element.setAttribute("aria-label", "Selected text actions");
+
+      selectionControl.button.hidden = false;
+      const grammarButton = createTextActionButton(
+        "Aa",
+        "Improve grammar and wording",
+        "rewrite",
+      );
+      const dutchButton = createTextActionButton(
+        "NL",
+        "Translate to Dutch",
+        "translate",
+      );
+      element.append(selectionControl.button, grammarButton, dutchButton);
+      return { element, grammarButton, dutchButton };
+    }
+
+    function createTextActionButton(
+      text: string,
+      label: string,
+      action: TextAction,
+    ): HTMLButtonElement {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "tts-button text-action-button";
+      button.textContent = text;
+      button.setAttribute("aria-label", label);
+      button.title = label;
+      button.addEventListener("pointerdown", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+      });
+      button.addEventListener("click", () => void runTextAction(action));
+      return button;
+    }
+
+    function createResultPopup(): ResultPopup {
+      const element = document.createElement("div");
+      element.className = "result-popup";
+      element.hidden = true;
+      element.setAttribute("role", "dialog");
+      element.setAttribute("aria-labelledby", "local-tts-result-title");
+      element.setAttribute("aria-modal", "false");
+      element.addEventListener("pointerdown", (event) => {
+        event.stopPropagation();
+      });
+
+      const header = document.createElement("div");
+      header.className = "result-popup__header";
+      const title = document.createElement("h2");
+      title.id = "local-tts-result-title";
+      const closeButton = document.createElement("button");
+      closeButton.type = "button";
+      closeButton.className = "result-popup__close";
+      closeButton.textContent = "×";
+      closeButton.setAttribute("aria-label", "Close result");
+      closeButton.title = "Close";
+      closeButton.addEventListener("pointerdown", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+      });
+      closeButton.addEventListener("click", closeResultPopup);
+      header.append(title, closeButton);
+
+      const body = document.createElement("div");
+      body.className = "result-popup__body";
+      body.setAttribute("role", "status");
+      body.setAttribute("aria-live", "polite");
+
+      const footer = document.createElement("div");
+      footer.className = "result-popup__footer";
+      const copyStatus = document.createElement("span");
+      copyStatus.className = "result-popup__copy-status";
+      copyStatus.setAttribute("role", "status");
+      copyStatus.setAttribute("aria-live", "polite");
+      const copyButton = document.createElement("button");
+      copyButton.type = "button";
+      copyButton.className = "result-popup__copy";
+      copyButton.textContent = "Copy";
+      copyButton.hidden = true;
+      copyButton.addEventListener("pointerdown", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+      });
+      copyButton.addEventListener("click", () => void copyResult());
+      resultSpeechControl.button.classList.add("result-popup__play");
+      footer.append(copyStatus, resultSpeechControl.button, copyButton);
+
+      element.append(header, body, footer);
+      return {
+        element,
+        title,
+        body,
+        copyButton,
+        copyStatus,
+        closeButton,
+      };
+    }
+
+    async function runTextAction(action: TextAction): Promise<void> {
+      const text = selectionControl.text.replace(/\s+/g, " ").trim();
+      if (!text) {
+        return;
+      }
+
+      const requestId = crypto.randomUUID();
+      latestTextRequestId = requestId;
+      renderPopup({ status: "loading", action });
+
+      try {
+        const response = (await chrome.runtime.sendMessage({
+          type: action === "rewrite" ? "text:rewrite" : "text:translate",
+          requestId,
+          text,
+        })) as MessageResponse;
+
+        if (latestTextRequestId !== requestId) {
+          return;
+        }
+        if (!response.ok || !response.text) {
+          renderPopup({
+            status: "error",
+            action,
+            error: response.error || "Unable to process the selected text.",
+          });
+          return;
+        }
+        renderPopup({ status: "result", action, text: response.text });
+      } catch (error) {
+        if (latestTextRequestId !== requestId) {
+          return;
+        }
+        renderPopup({
+          status: "error",
+          action,
+          error:
+            error instanceof Error
+              ? error.message
+              : "Unable to process the selected text.",
+        });
+      }
+    }
+
+    function renderPopup(state: PopupState): void {
+      if (selectionRange) {
+        const rect = selectionRange.getBoundingClientRect();
+        if (rect.width > 0 || rect.height > 0) {
+          resultAnchorRect = rect;
+        }
+      }
+      resultPopup.title.textContent =
+        state.action === "rewrite" ? "Corrected" : "Dutch";
+      resultPopup.body.textContent =
+        state.status === "loading"
+          ? state.action === "rewrite"
+            ? "Improving the selected text…"
+            : "Translating the selected text…"
+          : state.status === "result"
+            ? state.text
+            : state.error;
+      resultPopup.element.dataset.state = state.status;
+      resultPopup.element.setAttribute(
+        "aria-busy",
+        String(state.status === "loading"),
+      );
+      currentResultText = state.status === "result" ? state.text : undefined;
+      const canPlayTranslation =
+        state.status === "result" && state.action === "translate";
+      if (!canPlayTranslation) {
+        void stopControl(resultSpeechControl);
+      }
+      resultSpeechControl.text = canPlayTranslation ? state.text : "";
+      resultSpeechControl.button.hidden = !canPlayTranslation;
+      resultPopup.copyButton.hidden = state.status !== "result";
+      resultPopup.copyButton.textContent = "Copy";
+      resultPopup.copyStatus.textContent = "";
+      resultPopup.element.hidden = false;
+      selectionToolbar.grammarButton.setAttribute(
+        "aria-pressed",
+        String(state.action === "rewrite"),
+      );
+      selectionToolbar.dutchButton.setAttribute(
+        "aria-pressed",
+        String(state.action === "translate"),
+      );
+      positionResultPopup();
+    }
+
+    async function copyResult(): Promise<void> {
+      if (!currentResultText) {
+        return;
+      }
+
+      window.clearTimeout(copyResetTimer);
+      try {
+        await navigator.clipboard.writeText(currentResultText);
+        resultPopup.copyButton.textContent = "Copied";
+        resultPopup.copyStatus.textContent = "Result copied to clipboard.";
+      } catch {
+        resultPopup.copyButton.textContent = "Copy failed";
+        resultPopup.copyStatus.textContent =
+          "Select the result text and copy it manually.";
+      }
+      copyResetTimer = window.setTimeout(() => {
+        resultPopup.copyButton.textContent = "Copy";
+        resultPopup.copyStatus.textContent = "";
+      }, 2_000);
+    }
+
+    function closeResultPopup(): void {
+      latestTextRequestId = undefined;
+      currentResultText = undefined;
+      window.clearTimeout(copyResetTimer);
+      void stopControl(resultSpeechControl);
+      resultPopup.element.hidden = true;
+      delete resultPopup.element.dataset.state;
+      resultPopup.element.removeAttribute("aria-busy");
+      selectionToolbar.grammarButton.removeAttribute("aria-pressed");
+      selectionToolbar.dutchButton.removeAttribute("aria-pressed");
+    }
+
     async function toggleControl(control: SpeechControl): Promise<void> {
       if (
         activeControl === control &&
         control.requestId &&
         (control.state === "loading" || control.state === "playing")
       ) {
-        const requestId = control.requestId;
-        setControlState(control, "idle");
-        control.requestId = undefined;
-        activeControl = undefined;
-        await chrome.runtime.sendMessage({
-          type: "tts:stop",
-          requestId,
-        });
+        await stopControl(control);
         return;
       }
 
@@ -218,6 +490,21 @@ export default defineContentScript({
       }
     }
 
+    async function stopControl(control: SpeechControl): Promise<void> {
+      if (activeControl !== control || !control.requestId) {
+        return;
+      }
+
+      const requestId = control.requestId;
+      setControlState(control, "idle");
+      control.requestId = undefined;
+      activeControl = undefined;
+      await chrome.runtime.sendMessage({
+        type: "tts:stop",
+        requestId,
+      });
+    }
+
     function setControlState(
       control: SpeechControl,
       state: PlaybackState,
@@ -236,12 +523,18 @@ export default defineContentScript({
 
       const label =
         state === "playing"
-          ? "Stop reading"
+          ? control.kind === "result"
+            ? "Stop Dutch translation"
+            : "Stop reading"
           : state === "loading"
-            ? "Generating speech"
+            ? control.kind === "result"
+              ? "Generating Dutch speech"
+              : "Generating speech"
             : state === "error"
               ? error || "Speech failed"
-              : "Read aloud";
+              : control.kind === "result"
+                ? "Play Dutch translation"
+                : "Read aloud";
       control.button.setAttribute("aria-label", label);
       control.button.title = label;
 
@@ -300,7 +593,7 @@ export default defineContentScript({
         ),
       );
 
-      moveButton(blockControl.button, left, top);
+      moveElement(blockControl.button, left, top);
     }
 
     function updateSelectionControl(): void {
@@ -312,51 +605,93 @@ export default defineContentScript({
         return;
       }
 
+      if (selectionStartedInExtension) {
+        selectionToolbar.element.hidden = true;
+        return;
+      }
+
       const selection = document.getSelection();
       const text = selection?.toString().replace(/\s+/g, " ").trim() ?? "";
       if (!selection || selection.rangeCount === 0 || selection.isCollapsed || !text) {
         selectionRange = undefined;
-        selectionControl.button.hidden = true;
+        selectionToolbar.element.hidden = true;
         return;
       }
 
       const range = selection.getRangeAt(0).cloneRange();
-      if (host.contains(range.commonAncestorContainer)) {
+      if (
+        range.commonAncestorContainer.getRootNode() === shadow ||
+        host.contains(range.commonAncestorContainer)
+      ) {
+        selectionToolbar.element.hidden = true;
         return;
       }
 
       selectionRange = range;
       selectionControl.text = text;
-      selectionControl.button.hidden = false;
+      selectionToolbar.element.hidden = false;
       positionSelectionControl();
     }
 
     function positionSelectionControl(): void {
-      if (!selectionRange || selectionControl.button.hidden) {
+      if (!selectionRange || selectionToolbar.element.hidden) {
         return;
       }
 
       const rect = selectionRange.getBoundingClientRect();
       if (rect.width === 0 && rect.height === 0) {
-        selectionControl.button.hidden = true;
+        selectionToolbar.element.hidden = true;
         return;
       }
 
+      const toolbarRect = selectionToolbar.element.getBoundingClientRect();
       const left = Math.max(
         VIEWPORT_GAP,
         Math.min(
-          window.innerWidth - BUTTON_SIZE - VIEWPORT_GAP,
-          rect.left + rect.width / 2 - BUTTON_SIZE / 2,
+          window.innerWidth - toolbarRect.width - VIEWPORT_GAP,
+          rect.left + rect.width / 2 - toolbarRect.width / 2,
         ),
       );
       const top = Math.max(
         VIEWPORT_GAP,
         Math.min(
-          window.innerHeight - BUTTON_SIZE - VIEWPORT_GAP,
-          rect.top - BUTTON_SIZE - VIEWPORT_GAP,
+          window.innerHeight - toolbarRect.height - VIEWPORT_GAP,
+          rect.top - toolbarRect.height - VIEWPORT_GAP,
         ),
       );
-      moveButton(selectionControl.button, left, top);
+      moveElement(selectionToolbar.element, left, top);
+    }
+
+    function positionResultPopup(): void {
+      if (resultPopup.element.hidden) {
+        return;
+      }
+
+      const currentRect = selectionRange?.getBoundingClientRect();
+      const selectionRect =
+        currentRect && (currentRect.width > 0 || currentRect.height > 0)
+          ? currentRect
+          : resultAnchorRect;
+      if (!selectionRect) {
+        return;
+      }
+      const popupRect = resultPopup.element.getBoundingClientRect();
+      const left = Math.max(
+        VIEWPORT_GAP,
+        Math.min(
+          window.innerWidth - popupRect.width - VIEWPORT_GAP,
+          selectionRect.left + selectionRect.width / 2 - popupRect.width / 2,
+        ),
+      );
+      const preferredTop = selectionRect.bottom + VIEWPORT_GAP * 2;
+      const top =
+        preferredTop + popupRect.height <= window.innerHeight - VIEWPORT_GAP
+          ? preferredTop
+          : Math.max(
+              VIEWPORT_GAP,
+              selectionRect.top - popupRect.height - BUTTON_SIZE - VIEWPORT_GAP,
+            );
+      moveElement(resultPopup.element, left, top);
     }
   },
 });
@@ -370,9 +705,9 @@ function hasReadableText(element: HTMLElement): boolean {
   );
 }
 
-function moveButton(button: HTMLButtonElement, left: number, top: number): void {
-  button.style.left = `${Math.round(left)}px`;
-  button.style.top = `${Math.round(top)}px`;
+function moveElement(element: HTMLElement, left: number, top: number): void {
+  element.style.left = `${Math.round(left)}px`;
+  element.style.top = `${Math.round(top)}px`;
 }
 
 function createStyles(): HTMLStyleElement {
@@ -401,11 +736,37 @@ function createStyles(): HTMLStyleElement {
       z-index: 2147483647;
     }
 
+    .selection-toolbar {
+      align-items: center;
+      background: #111827;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 999px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+      box-sizing: border-box;
+      display: flex;
+      gap: 3px;
+      padding: 3px;
+      position: fixed;
+      z-index: 2147483647;
+    }
+
+    .selection-toolbar[hidden] {
+      display: none;
+    }
+
+    .selection-toolbar .tts-button {
+      border: 0;
+      box-shadow: none;
+      opacity: 0.82;
+      position: static;
+    }
+
     .tts-button[hidden] {
       display: none;
     }
 
-    .tts-button:hover {
+    .tts-button:hover,
+    .tts-button[aria-pressed="true"] {
       background: #2563eb;
       opacity: 1;
       transform: scale(1.08);
@@ -423,6 +784,118 @@ function createStyles(): HTMLStyleElement {
 
     .tts-button[data-state="error"] {
       background: #b91c1c;
+    }
+
+    .result-popup {
+      all: initial;
+      background: #ffffff;
+      border: 1px solid #dbe3ef;
+      border-radius: 14px;
+      box-shadow: 0 18px 45px rgba(15, 23, 42, 0.2);
+      box-sizing: border-box;
+      color: #0f172a;
+      display: block;
+      font: 14px/1.55 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      max-height: min(320px, calc(100vh - 24px));
+      overflow: auto;
+      padding: 14px 16px 16px;
+      position: fixed;
+      user-select: text;
+      width: min(380px, calc(100vw - 12px));
+      z-index: 2147483647;
+    }
+
+    .result-popup[hidden] {
+      display: none;
+    }
+
+    .result-popup__header {
+      align-items: center;
+      display: flex;
+      gap: 12px;
+      justify-content: space-between;
+    }
+
+    .result-popup__header h2 {
+      all: initial;
+      color: #0f172a;
+      font: 700 14px/1.3 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    .result-popup__close {
+      all: initial;
+      border-radius: 6px;
+      color: #64748b;
+      cursor: pointer;
+      font: 22px/1 system-ui, sans-serif;
+      padding: 0 4px 2px;
+    }
+
+    .result-popup__close:hover {
+      background: #e2e8f0;
+      color: #0f172a;
+    }
+
+    .result-popup__close:focus-visible {
+      outline: 3px solid #93c5fd;
+      outline-offset: 2px;
+    }
+
+    .result-popup__body {
+      margin-top: 12px;
+      overflow-wrap: anywhere;
+      white-space: pre-wrap;
+    }
+
+    .result-popup__footer {
+      align-items: center;
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+      margin-top: 14px;
+    }
+
+    .result-popup__copy-status {
+      color: #64748b;
+      flex: 1;
+      font-size: 11px;
+    }
+
+    .result-popup__play {
+      flex: 0 0 auto;
+      opacity: 1;
+      position: static;
+    }
+
+    .result-popup__copy {
+      all: initial;
+      background: #2563eb;
+      border-radius: 8px;
+      color: #ffffff;
+      cursor: pointer;
+      font: 700 12px/1 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      padding: 8px 12px;
+    }
+
+    .result-popup__copy[hidden] {
+      display: none;
+    }
+
+    .result-popup__copy:hover {
+      background: #1d4ed8;
+    }
+
+    .result-popup__copy:focus-visible {
+      outline: 3px solid #93c5fd;
+      outline-offset: 2px;
+    }
+
+    .result-popup[data-state="loading"] .result-popup__body {
+      color: #64748b;
+    }
+
+    .result-popup[data-state="error"] .result-popup__body {
+      color: #b91c1c;
     }
 
     @keyframes local-tts-pulse {

@@ -1,7 +1,9 @@
 # Local Text to Speech Chrome Extension
 
 Reads English and Dutch headings, paragraphs, and selected text with OpenAI
-speech. Generated MP3 files are cached locally by the extension.
+speech. Selected text can also be proofread naturally in its original language
+or translated into Dutch. Generated MP3 files are cached locally by the
+extension.
 
 ## Run locally
 
@@ -15,29 +17,47 @@ speech. Generated MP3 files are cached locally by the extension.
 2. Open `chrome://extensions`, enable **Developer mode**, and choose
    **Load unpacked**.
 3. Select `dist/chrome-mv3`.
-4. Open the extension settings and enter your API key, HTTPS API base URL, and
-   speech model.
+4. Open the extension settings and enter your API key, HTTPS API base URL,
+   speech model, and text model.
 
 Rebuild and reload the extension after changing source files. For development
 with automatic rebuilds, run `npm run dev`.
 
 ## Configure the extension
 
-Before using text to speech, click the extension icon in the Chrome toolbar and
-set:
+Before using the extension, click its Chrome toolbar icon and set:
 
 - your OpenAI or OpenAI-compatible API key;
-- the HTTPS API base URL and speech model;
+- the HTTPS API base URL, speech model, and text model;
 - the narrator, reading speed, and optional speaking instructions.
 
 Speech preferences are synced through Chrome and apply when the next reading
 starts. Generated audio is cached separately for each combination of settings.
+
+## Use selected-text tools
+
+Highlight text on a webpage to show three actions:
+
+- **▶ Read** — read the selection aloud;
+- **Aa Grammar** — correct grammar, spelling, punctuation, and awkward wording
+  while preserving the original language, meaning, and tone;
+- **NL Dutch** — translate the selection from any source language into natural
+  Dutch.
+
+Grammar and translation results remain open until you close them with **X** or
+**Escape**. The result can be selected manually or copied with **Copy**. Dutch
+translation results also include a play button for listening with the configured
+voice and speed.
 
 The API key is stored in Chrome's extension-local storage, restricted to
 trusted extension pages, and is not synced or embedded in build output. Like
 all credentials used by client-side software, it remains accessible to someone
 who controls your Chrome profile. For centrally managed or distributed
 extensions, use a backend proxy instead of a provider API key.
+
+Selected text is sent to the configured API service when you use Read, Grammar,
+or Dutch. Grammar and Dutch results are kept only in the current page popup and
+are not cached by the extension.
 
 ## Test OpenAI speech separately
 

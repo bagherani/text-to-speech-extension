@@ -2,12 +2,14 @@ export interface ApiSettings {
   apiKey: string;
   baseURL: string;
   model: string;
+  textModel: string;
 }
 
 export const DEFAULT_API_SETTINGS: ApiSettings = {
   apiKey: "",
   baseURL: "https://api.openai.com/v1",
   model: "gpt-4o-mini-tts",
+  textModel: "gpt-4o-mini",
 };
 
 const STORAGE_KEY = "apiSettings";
@@ -40,8 +42,12 @@ export function validateApiSettings(value: unknown): ApiSettings {
     typeof value.model === "string" && value.model.trim()
       ? value.model.trim()
       : DEFAULT_API_SETTINGS.model;
+  const textModel =
+    typeof value.textModel === "string" && value.textModel.trim()
+      ? value.textModel.trim()
+      : DEFAULT_API_SETTINGS.textModel;
 
-  return { apiKey, baseURL, model };
+  return { apiKey, baseURL, model, textModel };
 }
 
 function validateBaseURL(value: unknown): string {

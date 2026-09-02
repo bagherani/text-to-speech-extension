@@ -9,6 +9,11 @@ export type ContentMessage =
   | {
       type: "tts:stop";
       requestId: string;
+    }
+  | {
+      type: "text:rewrite" | "text:translate";
+      requestId: string;
+      text: string;
     };
 
 export type OffscreenMessage =
@@ -33,5 +38,6 @@ export interface PlaybackStateMessage {
 
 export interface MessageResponse {
   ok: boolean;
+  text?: string;
   error?: string;
 }
