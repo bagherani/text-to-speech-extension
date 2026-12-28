@@ -2,8 +2,8 @@
 
 Reads English and Dutch headings, paragraphs, and selected text with OpenAI
 speech. Selected text can also be proofread naturally in its original language
-or translated into Dutch. Generated MP3 files are cached locally by the
-extension.
+or translated into Dutch or English. Generated MP3 files are cached locally by
+the extension.
 
 ## Run locally
 
@@ -36,17 +36,19 @@ starts. Generated audio is cached separately for each combination of settings.
 
 ## Use selected-text tools
 
-Highlight text on a webpage to show three actions:
+Highlight text on a webpage to show four actions:
 
 - **▶ Read** — read the selection aloud;
 - **Aa Grammar** — correct grammar, spelling, punctuation, and awkward wording
   while preserving the original language, meaning, and tone;
 - **NL Dutch** — translate the selection from any source language into natural
   Dutch.
+- **En** — translate the selection from any source language into natural
+  English.
 
 Grammar and translation results remain open until you close them with **X** or
 **Escape**. The result can be selected manually or copied with **Copy**. Dutch
-translation results also include a play button for listening with the configured
+Translation results also include a play button for listening with the configured
 voice and speed.
 
 The API key is stored in Chrome's extension-local storage, restricted to
@@ -56,8 +58,8 @@ who controls your Chrome profile. For centrally managed or distributed
 extensions, use a backend proxy instead of a provider API key.
 
 Selected text is sent to the configured API service when you use Read, Grammar,
-or Dutch. Grammar and Dutch results are kept only in the current page popup and
-are not cached by the extension.
+Dutch, or En. Grammar, Dutch, and English results are kept only in the current
+page popup and are not cached by the extension.
 
 ## Test OpenAI speech separately
 

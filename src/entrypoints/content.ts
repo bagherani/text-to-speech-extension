@@ -8,7 +8,7 @@ const READABLE_SELECTOR = "p, h1, h2, h3, h4, h5, h6";
 const BUTTON_SIZE = 22;
 const VIEWPORT_GAP = 6;
 
-type TextAction = "rewrite" | "translate";
+type TextAction = "rewrite" | "translate" | "english";
 type PopupState =
   | { status: "loading"; action: TextAction }
   | { status: "result"; action: TextAction; text: string }
@@ -26,6 +26,7 @@ interface SelectionToolbar {
   element: HTMLDivElement;
   grammarButton: HTMLButtonElement;
   dutchButton: HTMLButtonElement;
+  englishButton: HTMLButtonElement;
 }
 
 interface ResultPopup {
@@ -232,8 +233,18 @@ export default defineContentScript({
         "Translate to Dutch",
         "translate",
       );
-      element.append(selectionControl.button, grammarButton, dutchButton);
-      return { element, grammarButton, dutchButton };
+      const englishButton = createTextActionButton(
+        "En",
+        "Translate to English",
+        "english",
+      );
+      element.append(
+        selectionControl.button,
+        grammarButton,
+        dutchButton,
+        englishButton,
+      );
+      return { element, grammarButton, dutchButton, englishButton };
     }
 
     function createTextActionButton(
@@ -330,7 +341,12 @@ export default defineContentScript({
 
       try {
         const response = (await chrome.runtime.sendMessage({
-          type: action === "rewrite" ? "text:rewrite" : "text:translate",
+          type:
+            action === "rewrite"
+              ? "text:rewrite"
+              : action === "translate"
+                ? "text:translate"
+                : "text:english",
           requestId,
           text,
         })) as MessageResponse;
@@ -370,12 +386,18 @@ export default defineContentScript({
         }
       }
       resultPopup.title.textContent =
-        state.action === "rewrite" ? "Corrected" : "Dutch";
+        state.action === "rewrite"
+          ? "Corrected"
+          : state.action === "translate"
+            ? "Dutch"
+            : "English";
       resultPopup.body.textContent =
         state.status === "loading"
           ? state.action === "rewrite"
             ? "Improving the selected text…"
-            : "Translating the selected text…"
+            : state.action === "translate"
+              ? "Translating the selected text into Dutch…"
+              : "Translating the selected text into English…"
           : state.status === "result"
             ? state.text
             : state.error;
@@ -386,7 +408,7 @@ export default defineContentScript({
       );
       currentResultText = state.status === "result" ? state.text : undefined;
       const canPlayTranslation =
-        state.status === "result" && state.action === "translate";
+        state.status === "result" && state.action !== "rewrite";
       if (!canPlayTranslation) {
         void stopControl(resultSpeechControl);
       }
@@ -403,6 +425,10 @@ export default defineContentScript({
       selectionToolbar.dutchButton.setAttribute(
         "aria-pressed",
         String(state.action === "translate"),
+      );
+      selectionToolbar.englishButton.setAttribute(
+        "aria-pressed",
+        String(state.action === "english"),
       );
       positionResultPopup();
     }
@@ -438,6 +464,7 @@ export default defineContentScript({
       resultPopup.element.removeAttribute("aria-busy");
       selectionToolbar.grammarButton.removeAttribute("aria-pressed");
       selectionToolbar.dutchButton.removeAttribute("aria-pressed");
+      selectionToolbar.englishButton.removeAttribute("aria-pressed");
     }
 
     async function toggleControl(control: SpeechControl): Promise<void> {
@@ -524,16 +551,16 @@ export default defineContentScript({
       const label =
         state === "playing"
           ? control.kind === "result"
-            ? "Stop Dutch translation"
+            ? "Stop translation"
             : "Stop reading"
           : state === "loading"
             ? control.kind === "result"
-              ? "Generating Dutch speech"
+              ? "Generating translation speech"
               : "Generating speech"
             : state === "error"
               ? error || "Speech failed"
               : control.kind === "result"
-                ? "Play Dutch translation"
+                ? "Play translation"
                 : "Read aloud";
       control.button.setAttribute("aria-label", label);
       control.button.title = label;

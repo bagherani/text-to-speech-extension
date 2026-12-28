@@ -11,7 +11,7 @@ export type ContentMessage =
       requestId: string;
     }
   | {
-      type: "text:rewrite" | "text:translate";
+      type: "text:rewrite" | "text:translate" | "text:english";
       requestId: string;
       text: string;
     };
