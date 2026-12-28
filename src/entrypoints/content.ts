@@ -8,7 +8,7 @@ const READABLE_SELECTOR = "p, h1, h2, h3, h4, h5, h6";
 const BUTTON_SIZE = 22;
 const VIEWPORT_GAP = 6;
 
-type TextAction = "rewrite" | "translate" | "english";
+type TextAction = "rewrite" | "translate" | "english" | "persian";
 type PopupState =
   | { status: "loading"; action: TextAction }
   | { status: "result"; action: TextAction; text: string }
@@ -27,6 +27,7 @@ interface SelectionToolbar {
   grammarButton: HTMLButtonElement;
   dutchButton: HTMLButtonElement;
   englishButton: HTMLButtonElement;
+  persianButton: HTMLButtonElement;
 }
 
 interface ResultPopup {
@@ -238,13 +239,25 @@ export default defineContentScript({
         "Translate to English",
         "english",
       );
+      const persianButton = createTextActionButton(
+        "Fa",
+        "Translate to Persian",
+        "persian",
+      );
       element.append(
         selectionControl.button,
         grammarButton,
         dutchButton,
         englishButton,
+        persianButton,
       );
-      return { element, grammarButton, dutchButton, englishButton };
+      return {
+        element,
+        grammarButton,
+        dutchButton,
+        englishButton,
+        persianButton,
+      };
     }
 
     function createTextActionButton(
@@ -346,7 +359,9 @@ export default defineContentScript({
               ? "text:rewrite"
               : action === "translate"
                 ? "text:translate"
-                : "text:english",
+                : action === "english"
+                  ? "text:english"
+                  : "text:persian",
           requestId,
           text,
         })) as MessageResponse;
@@ -390,14 +405,18 @@ export default defineContentScript({
           ? "Corrected"
           : state.action === "translate"
             ? "Dutch"
-            : "English";
+            : state.action === "english"
+              ? "English"
+              : "Persian";
       resultPopup.body.textContent =
         state.status === "loading"
           ? state.action === "rewrite"
             ? "Improving the selected text…"
             : state.action === "translate"
               ? "Translating the selected text into Dutch…"
-              : "Translating the selected text into English…"
+              : state.action === "english"
+                ? "Translating the selected text into English…"
+                : "Translating the selected text into Persian…"
           : state.status === "result"
             ? state.text
             : state.error;
@@ -429,6 +448,10 @@ export default defineContentScript({
       selectionToolbar.englishButton.setAttribute(
         "aria-pressed",
         String(state.action === "english"),
+      );
+      selectionToolbar.persianButton.setAttribute(
+        "aria-pressed",
+        String(state.action === "persian"),
       );
       positionResultPopup();
     }
@@ -465,6 +488,7 @@ export default defineContentScript({
       selectionToolbar.grammarButton.removeAttribute("aria-pressed");
       selectionToolbar.dutchButton.removeAttribute("aria-pressed");
       selectionToolbar.englishButton.removeAttribute("aria-pressed");
+      selectionToolbar.persianButton.removeAttribute("aria-pressed");
     }
 
     async function toggleControl(control: SpeechControl): Promise<void> {
