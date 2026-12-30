@@ -25,63 +25,128 @@
           <div class="section-copy">
             <span class="section-number" aria-hidden="true">01</span>
             <div>
-              <h2 id="api-heading">API connection</h2>
+              <h2 id="api-heading">Provider</h2>
               <p>
-                Credentials are stored only in this Chrome profile and are
-                never embedded in the extension bundle.
+                Choose the existing API connection or models running locally
+                with Ollama.
               </p>
             </div>
           </div>
-          <label class="field-label" for="api-key">API key</label>
-          <input
-            id="api-key"
-            name="api-key"
-            type="password"
-            autocomplete="off"
-            spellcheck="false"
-            required
-          />
-          <label class="field-label field-label--spaced" for="base-url">
-            API base URL
-          </label>
-          <input
-            id="base-url"
-            name="base-url"
-            type="url"
-            inputmode="url"
-            spellcheck="false"
-            required
-          />
-          <label class="field-label field-label--spaced" for="model">
-            Speech model
-          </label>
-          <input
-            id="model"
-            name="model"
-            type="text"
-            autocomplete="off"
-            spellcheck="false"
-            required
-          />
-          <label class="field-label field-label--spaced" for="text-model">
-            Text model
-          </label>
-          <input
-            id="text-model"
-            name="text-model"
-            type="text"
-            autocomplete="off"
-            spellcheck="false"
-            required
-          />
-          <p class="field-hint">
-            The text model handles grammar improvements and Dutch translations.
-            Only HTTPS API endpoints are accepted. The API key is kept in
-            extension-local storage and is not synced.
-          </p>
+          <label class="field-label" for="provider">Provider</label>
+          <div class="select-wrap">
+            <select id="provider" name="provider">
+              <option value="openai-compatible">OpenAI-compatible</option>
+              <option value="ollama">Ollama (local)</option>
+            </select>
+          </div>
+
+          <fieldset id="openai-fields" class="provider-fields" aria-label="OpenAI-compatible settings">
+            <label class="field-label field-label--spaced" for="openai-api-key">
+              API key
+            </label>
+            <input
+              id="openai-api-key"
+              name="openai-api-key"
+              type="password"
+              autocomplete="off"
+              spellcheck="false"
+              required
+            />
+            <label class="field-label field-label--spaced" for="openai-base-url">
+              API base URL
+            </label>
+            <input
+              id="openai-base-url"
+              name="openai-base-url"
+              type="url"
+              inputmode="url"
+              spellcheck="false"
+              required
+            />
+            <label class="field-label field-label--spaced" for="openai-model">
+              Speech model
+            </label>
+            <input
+              id="openai-model"
+              name="openai-model"
+              type="text"
+              autocomplete="off"
+              spellcheck="false"
+              required
+            />
+            <label class="field-label field-label--spaced" for="openai-text-model">
+              Text model
+            </label>
+            <input
+              id="openai-text-model"
+              name="openai-text-model"
+              type="text"
+              autocomplete="off"
+              spellcheck="false"
+              required
+            />
+            <p class="field-hint">
+              API credentials are stored in extension-local storage and are not
+              synced.
+            </p>
+          </fieldset>
+
+          <fieldset
+            id="ollama-fields"
+            class="provider-fields"
+            aria-label="Ollama settings"
+            disabled
+          >
+            <label class="field-label field-label--spaced" for="ollama-base-url">
+              Ollama URL
+            </label>
+            <input
+              id="ollama-base-url"
+              name="ollama-base-url"
+              type="url"
+              inputmode="url"
+              spellcheck="false"
+              required
+            />
+            <label class="field-label field-label--spaced" for="ollama-model">
+              Speech model
+            </label>
+            <input
+              id="ollama-model"
+              name="ollama-model"
+              type="text"
+              list="speech-models"
+              autocomplete="off"
+              spellcheck="false"
+              required
+            />
+            <label class="field-label field-label--spaced" for="ollama-text-model">
+              Text model
+            </label>
+            <input
+              id="ollama-text-model"
+              name="ollama-text-model"
+              type="text"
+              list="text-models"
+              autocomplete="off"
+              spellcheck="false"
+              required
+            />
+            <datalist id="speech-models">
+              <option value="lfm3-omni:2b"></option>
+            </datalist>
+            <datalist id="text-models">
+              <option value="gemma4:e4b-mlx"></option>
+              <option value="qwen2.5vl:7b"></option>
+            </datalist>
+            <p class="field-hint">
+              Defaults use LFM3 Omni for speech and Gemma 4 for text. Ollama
+              must be running; HTTP is accepted only for localhost.
+            </p>
+          </fieldset>
         </section>
 
-        <section class="settings-card" aria-labelledby="narrator-heading">
+        <fieldset id="narrator-controls" class="settings-card" aria-labelledby="narrator-heading">
           <div class="section-copy">
             <span class="section-number" aria-hidden="true">02</span>
             <div>
@@ -93,12 +158,12 @@
           <div class="select-wrap">
             <select id="voice" name="voice"></select>
           </div>
-          <p class="field-hint">
+          <p class="field-hint" id="voice-hint">
             Marin and Cedar are recommended by OpenAI for the best quality.
           </p>
-        </section>
+        </fieldset>
 
-        <section class="settings-card" aria-labelledby="speed-heading">
+        <fieldset id="speed-controls" class="settings-card" aria-labelledby="speed-heading">
           <div class="section-copy">
             <span class="section-number" aria-hidden="true">03</span>
             <div>
@@ -127,9 +192,9 @@
           <button class="text-button" id="reset-speed" type="button">
             Reset to normal speed
           </button>
-        </section>
+        </fieldset>
 
-        <section class="settings-card" aria-labelledby="style-heading">
+        <fieldset id="style-controls" class="settings-card" aria-labelledby="style-heading">
           <div class="section-copy">
             <span class="section-number" aria-hidden="true">04</span>
             <div>
@@ -147,9 +212,10 @@
           ></textarea>
           <p class="field-hint">
             You can describe tone, accent, emotion, intonation, pacing, or
-            whispering. Leave this blank for no extra direction.
+            whispering. This is available with the OpenAI-compatible provider;
+            Ollama currently ignores these speaking-style controls.
           </p>
-        </section>
+        </fieldset>
 
         <footer class="form-footer">
           <p id="save-status" role="status" aria-live="polite"></p>

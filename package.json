@@ -10,6 +10,9 @@
     "typecheck": "tsc --noEmit",
     "test:tts": "node --env-file=.env scripts/test-tts.mjs -- \"Hello, this is a test.\""
   },
+  "dependencies": {
+    "tinyld": "^1.3.4"
+  },
   "devDependencies": {
     "@types/chrome": "^0.2.5",
     "typescript": "7.0.2",

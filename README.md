@@ -1,9 +1,9 @@
 # Local Text to Speech Chrome Extension
 
-Reads English and Dutch headings, paragraphs, and selected text with OpenAI
-speech. Selected text can also be proofread naturally in its original language
-or translated into Dutch, English, or Persian. Generated MP3 files are cached
-locally by the extension.
+Reads English and Dutch headings, paragraphs, and selected text with an
+OpenAI-compatible speech service or a local Ollama model. Selected text can
+also be proofread naturally in its original language or translated into Dutch,
+English, or Persian. Generated audio is cached locally by the extension.
 
 ## Run locally
 
@@ -17,19 +17,41 @@ locally by the extension.
 2. Open `chrome://extensions`, enable **Developer mode**, and choose
    **Load unpacked**.
 3. Select `dist/chrome-mv3`.
-4. Open the extension settings and enter your API key, HTTPS API base URL,
-   speech model, and text model.
+4. Open the extension settings, choose **OpenAI-compatible** or **Ollama**, and
+   configure the matching service and models.
 
 Rebuild and reload the extension after changing source files. For development
 with automatic rebuilds, run `npm run dev`.
 
 ## Configure the extension
 
-Before using the extension, click its Chrome toolbar icon and set:
+Before using the extension, click its Chrome toolbar icon and choose a provider:
 
-- your OpenAI or OpenAI-compatible API key;
-- the HTTPS API base URL, speech model, and text model;
+- **OpenAI-compatible** — API key, HTTPS base URL, speech model, and text model;
+- **Ollama (local)** — Ollama URL (default `http://localhost:11434`), speech
+  model (default `lfm3-omni:2b`), and text model (default
+  `gemma4:e4b-mlx`). `qwen2.5vl:7b` is also listed as an installed model
+  suggestion. The local service must be running; plain HTTP is allowed only on
+  localhost.
 - the narrator, reading speed, and optional speaking instructions.
+
+The Ollama speech model returns WAV audio. A lightweight local language
+detector selects a male Dutch voice for Dutch and a male American English voice
+otherwise; no extra Ollama request is needed. Voice, speed, and speaking-style
+settings apply only to the OpenAI-compatible provider.
+
+### Allow the extension to access Ollama
+
+Ollama blocks browser-extension origins unless they are allowed explicitly.
+On macOS, get the extension ID from `chrome://extensions`, then run:
+
+```sh
+launchctl setenv OLLAMA_ORIGINS "chrome-extension://YOUR_EXTENSION_ID"
+```
+
+Replace `YOUR_EXTENSION_ID` with the extension's ID, then quit and restart
+Ollama. Allowing `chrome-extension://*` works too, but permits every Chrome
+extension to access the local Ollama server.
 
 Speech preferences are synced through Chrome and apply when the next reading
 starts. Generated audio is cached separately for each combination of settings.
@@ -59,9 +81,10 @@ all credentials used by client-side software, it remains accessible to someone
 who controls your Chrome profile. For centrally managed or distributed
 extensions, use a backend proxy instead of a provider API key.
 
-Selected text is sent to the configured API service when you use Read, Grammar,
-Dutch, En, or Fa. Grammar, Dutch, English, and Persian results are kept only in
-the current page popup and are not cached by the extension.
+Selected text is sent to the configured provider when you use Read, Grammar,
+Dutch, En, or Fa. With Ollama, requests go to the local Ollama service. Grammar,
+Dutch, English, and Persian results are kept only in the current page popup and
+are not cached by the extension.
 
 ## Test OpenAI speech separately
 

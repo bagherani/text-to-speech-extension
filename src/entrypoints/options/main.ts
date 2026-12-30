@@ -2,7 +2,7 @@ import "./style.css";
 import {
   loadApiSettings,
   saveApiSettings,
-} from "../../api-settings";
+} from "../../provider-settings";
 import {
   DEFAULT_TTS_SETTINGS,
   loadTtsSettings,
@@ -12,10 +12,20 @@ import {
 } from "../../tts-settings";
 
 const form = getElement<HTMLFormElement>("settings-form");
-const apiKeyInput = getElement<HTMLInputElement>("api-key");
-const baseUrlInput = getElement<HTMLInputElement>("base-url");
-const modelInput = getElement<HTMLInputElement>("model");
-const textModelInput = getElement<HTMLInputElement>("text-model");
+const providerInput = getElement<HTMLSelectElement>("provider");
+const openaiFields = getElement<HTMLFieldSetElement>("openai-fields");
+const ollamaFields = getElement<HTMLFieldSetElement>("ollama-fields");
+const openaiApiKeyInput = getElement<HTMLInputElement>("openai-api-key");
+const openaiBaseUrlInput = getElement<HTMLInputElement>("openai-base-url");
+const openaiModelInput = getElement<HTMLInputElement>("openai-model");
+const openaiTextModelInput = getElement<HTMLInputElement>("openai-text-model");
+const ollamaBaseUrlInput = getElement<HTMLInputElement>("ollama-base-url");
+const ollamaModelInput = getElement<HTMLInputElement>("ollama-model");
+const ollamaTextModelInput = getElement<HTMLInputElement>("ollama-text-model");
+const narratorControls = getElement<HTMLFieldSetElement>("narrator-controls");
+const speedControls = getElement<HTMLFieldSetElement>("speed-controls");
+const styleControls = getElement<HTMLFieldSetElement>("style-controls");
+const voiceHint = getElement<HTMLParagraphElement>("voice-hint");
 const voiceSelect = getElement<HTMLSelectElement>("voice");
 const speedInput = getElement<HTMLInputElement>("speed");
 const speedValue = getElement<HTMLOutputElement>("speed-value");
@@ -31,6 +41,7 @@ for (const voice of TTS_VOICES) {
 }
 
 speedInput.addEventListener("input", updateSpeedValue);
+providerInput.addEventListener("change", updateProviderFields);
 resetSpeedButton.addEventListener("click", () => {
   speedInput.value = String(DEFAULT_TTS_SETTINGS.speed);
   updateSpeedValue();
@@ -51,10 +62,19 @@ form.addEventListener("submit", async (event) => {
     saveStatus.textContent = "Saving…";
     await Promise.all([
       saveApiSettings({
-        apiKey: apiKeyInput.value,
-        baseURL: baseUrlInput.value,
-        model: modelInput.value,
-        textModel: textModelInput.value,
+        provider:
+          providerInput.value === "ollama" ? "ollama" : "openai-compatible",
+        openai: {
+          apiKey: openaiApiKeyInput.value,
+          baseURL: openaiBaseUrlInput.value,
+          model: openaiModelInput.value,
+          textModel: openaiTextModelInput.value,
+        },
+        ollama: {
+          baseURL: ollamaBaseUrlInput.value,
+          model: ollamaModelInput.value,
+          textModel: ollamaTextModelInput.value,
+        },
       }),
       saveTtsSettings({
         voice: voiceSelect.value as TtsVoice,
@@ -83,19 +103,36 @@ async function initialize(): Promise<void> {
       loadApiSettings(),
       loadTtsSettings(),
     ]);
-    apiKeyInput.value = apiSettings.apiKey;
-    baseUrlInput.value = apiSettings.baseURL;
-    modelInput.value = apiSettings.model;
-    textModelInput.value = apiSettings.textModel;
+    providerInput.value = apiSettings.provider;
+    openaiApiKeyInput.value = apiSettings.openai.apiKey;
+    openaiBaseUrlInput.value = apiSettings.openai.baseURL;
+    openaiModelInput.value = apiSettings.openai.model;
+    openaiTextModelInput.value = apiSettings.openai.textModel;
+    ollamaBaseUrlInput.value = apiSettings.ollama.baseURL;
+    ollamaModelInput.value = apiSettings.ollama.model;
+    ollamaTextModelInput.value = apiSettings.ollama.textModel;
     voiceSelect.value = ttsSettings.voice;
     speedInput.value = String(ttsSettings.speed);
     instructionsInput.value = ttsSettings.instructions;
+    updateProviderFields();
     updateSpeedValue();
   } catch (error) {
     saveStatus.dataset.state = "error";
     saveStatus.textContent =
       error instanceof Error ? error.message : "Could not load settings.";
   }
+}
+
+function updateProviderFields(): void {
+  const useOllama = providerInput.value === "ollama";
+  openaiFields.disabled = useOllama;
+  ollamaFields.disabled = !useOllama;
+  narratorControls.disabled = useOllama;
+  speedControls.disabled = useOllama;
+  styleControls.disabled = useOllama;
+  voiceHint.textContent = useOllama
+    ? "Ollama selects a male Dutch or American English voice based on the text. Voice, speed, and speaking-style controls are unavailable."
+    : "Marin and Cedar are recommended by OpenAI for the best quality.";
 }
 
 function updateSpeedValue(): void {

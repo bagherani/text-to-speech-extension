@@ -92,12 +92,25 @@ form {
 }
 
 .settings-card {
+  min-width: 0;
+  margin: 0;
   padding: 28px;
   background: rgb(255 255 252 / 88%);
   border: 1px solid rgb(32 55 41 / 12%);
   border-radius: 20px;
   box-shadow: 0 8px 30px rgb(41 50 44 / 6%);
   backdrop-filter: blur(10px);
+}
+
+.provider-fields {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  margin: 0;
+}
+
+.settings-card:disabled {
+  opacity: 0.58;
 }
 
 .section-copy {

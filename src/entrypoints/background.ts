@@ -8,8 +8,12 @@ import {
   loadApiSettings,
   restrictApiSettingsAccess,
   type ApiSettings,
-} from "../api-settings";
-import { createChatCompletion, createSpeech } from "../openai-client";
+} from "../provider-settings";
+import {
+  createChatCompletion,
+  createSpeech,
+  getOllamaVoice,
+} from "../provider-client";
 import { loadTtsSettings, type TtsSettings } from "../tts-settings";
 
 const AUDIO_CACHE = "openai-speech-v1";
@@ -219,17 +223,28 @@ async function getOrCreateAudio(
   ttsSettings: TtsSettings,
   apiSettings: ApiSettings,
 ): Promise<string> {
-  const digest = await sha256(
-    JSON.stringify({
+  const speechSettings =
+    apiSettings.provider === "ollama" ? apiSettings.ollama : apiSettings.openai;
+  const cacheIdentity =
+    apiSettings.provider === "ollama"
+      ? {
+          provider: apiSettings.provider,
+          text,
+          model: speechSettings.model,
+          baseURL: speechSettings.baseURL,
+          voice: getOllamaVoice(text),
+        }
+      : {
       text,
-      model: apiSettings.model,
-      baseURL: apiSettings.baseURL,
+      model: speechSettings.model,
+      baseURL: speechSettings.baseURL,
       ...ttsSettings,
-    }),
-  );
+        };
+  const digest = await sha256(JSON.stringify(cacheIdentity));
   // Cache Storage only accepts HTTP(S) request URLs, not chrome-extension://.
   // This synthetic URL is used solely as a local cache key and is never fetched.
-  const cacheKey = `https://local-tts-cache.invalid/${digest}.mp3`;
+  const extension = apiSettings.provider === "ollama" ? "wav" : "mp3";
+  const cacheKey = `https://local-tts-cache.invalid/${digest}.${extension}`;
   const cache = await caches.open(AUDIO_CACHE);
 
   if (await cache.match(cacheKey)) {
@@ -264,12 +279,16 @@ async function createAndCacheAudio(
   ttsSettings: TtsSettings,
   apiSettings: ApiSettings,
 ): Promise<string> {
-  const audio = await createSpeech(text, ttsSettings, apiSettings);
+  const { audio, contentType } = await createSpeech(
+    text,
+    ttsSettings,
+    apiSettings,
+  );
   await cache.put(
     cacheKey,
     new Response(audio, {
       headers: {
-        "Content-Type": "audio/mpeg",
+        "Content-Type": contentType,
         "Content-Length": String(audio.byteLength),
       },
     }),
@@ -315,7 +334,10 @@ function getErrorMessage(error: unknown): string {
   if (
     error instanceof Error &&
     (error.message.startsWith("Add an API key") ||
-      error.message.startsWith("The API base URL"))
+      error.message.startsWith("The API base URL") ||
+      error.message.startsWith("The Ollama base URL") ||
+    error.message.startsWith("Could not connect to Ollama") ||
+      error.message.startsWith("Ollama"))
   ) {
     return error.message;
   }
@@ -326,7 +348,10 @@ function getTextErrorMessage(error: unknown): string {
   if (
     error instanceof Error &&
     (error.message.startsWith("Add an API key") ||
-      error.message.startsWith("The API base URL"))
+      error.message.startsWith("The API base URL") ||
+      error.message.startsWith("The Ollama base URL") ||
+    error.message.startsWith("Could not connect to Ollama") ||
+      error.message.startsWith("Ollama"))
   ) {
     return error.message;
   }

@@ -13,7 +13,7 @@ export default defineConfig({
   manifest: {
     name: "Local Text to Speech",
     description:
-      "Play English and Dutch headings, paragraphs, and selected text with OpenAI speech.",
+      "Play English and Dutch text with local or OpenAI-compatible speech models.",
     permissions: ["storage", "offscreen"],
     host_permissions: ["<all_urls>"],
     action: {
